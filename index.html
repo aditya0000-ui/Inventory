@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>ShelfSense 3D – Inventory Prototype</title>
+<meta name="claude:search" content="Interactive 3D prototype of ShelfSense, an AI-based inventory management app for small retailers. Click shelves to see stock, demand forecast, expiry alerts and restocking suggestions; simulate sales, deliveries and days. Resembles a 3D warehouse or smart-shelf dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f3ee;--card:#fff;--tx:#1d1d1b;--mut:#6b6a65;--ln:#e0ded5;--ac:#0f7b6c;--red:#c0392b;--amb:#b7791f;--grn:#2f855a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--card:#1b1e23;--tx:#ecebe6;--mut:#9a9890;--ln:#2d3037;--ac:#3fc4ae;--red:#ef6a5b;--amb:#e0a43a;--grn:#4cc38a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121417;--card:#1b1e23;--tx:#ecebe6;--mut:#9a9890;--ln:#2d3037;--ac:#3fc4ae;--red:#ef6a5b;--amb:#e0a43a;--grn:#4cc38a;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--ln);background:var(--card)}
+h1{font-size:16px;margin:0}h1 small{font-weight:400;color:var(--mut);margin-left:6px}
+.grp{display:flex;gap:4px;align-items:center}.grp>span{color:var(--mut);font-size:12px;margin-right:2px}
+button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--ac)}button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.sp{flex:1}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0;background:radial-gradient(circle at 50% 35%,#2b3340,#11141a)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.hint{position:absolute;left:12px;bottom:10px;color:#c9ced6;font-size:12px;background:#0008;padding:4px 8px;border-radius:6px;pointer-events:none}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.legend{position:absolute;left:12px;top:10px;display:flex;gap:10px;color:#e6e9ee;font-size:12px;background:#0008;padding:4px 8px;border-radius:6px;pointer-events:none}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+aside{width:340px;max-width:42vw;overflow:auto;border-left:1px solid var(--ln);padding:12px;display:flex;flex-direction:column;gap:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stat{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:6px 8px}.stat b{display:block;font-size:18px}.stat span{font-size:11px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px}
+.card h2{font-size:14px;margin:0 0 8px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--ln)}.row:last-child{border:0}.row span:first-child{color:var(--mut)}
+.pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;color:#fff}
+.red{background:var(--red)}.amb{background:var(--amb)}.grn{background:var(--grn)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.alert{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--ln);cursor:pointer;font-size:13px}.alert:last-child{border:0}
+.alert i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
+.note{color:var(--mut);font-size:12px}
+.sug{margin-top:8px;padding:8px;border-radius:8px;background:color-mix(in srgb,var(--ac) 12%,transparent);font-size:13px}
+#plans{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+#plans.show{display:flex}
+#plans .box{background:var(--bg);border-radius:14px;padding:16px;max-width:900px;width:100%;max-height:90%;overflow:auto}
+.pl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
+.pl .card b{font-size:20px;display:block;margin:2px 0 6px}
+@media (max-width:760px){main{flex-direction:column}aside{width:100%;max-width:none;max-height:46%;border-left:0;border-top:1px solid var(--ln)}.stats{grid-template-columns:repeat(4,1fr)}}
+</style></head><body>
+<header>
+<h1>ShelfSense <small>3D inventory prototype</small></h1>
+<div class="grp"><span>Demand</span><button data-m="1" class="on">Weekday ×1</button><button data-m="2">Weekend ×2</button><button data-m="3">Festival ×3</button></div>
+<div class="grp"><span>View</span><button data-v="cat" class="on">Product</button><button data-v="health">Stock health</button><button data-v="exp">Expiry</button></div>
+<div class="sp"></div>
+<button id="next">Next day ▶</button><button id="reset">Reset</button><button id="plbtn">Plans</button>
+</header>
+<main>
+<div id="stage">
+<div class="legend" id="legend"></div>
+<div class="zoom"><button id="zi">+</button><button id="zo">−</button></div>
+<div class="hint">Drag to rotate · scroll to zoom · click a shelf</div>
+</div>
+<aside>
+<div class="stats">
+<div class="stat"><b id="s1">0</b><span>Units on shelf</span></div>
+<div class="stat"><b id="s2">0</b><span>Active alerts</span></div>
+<div class="stat"><b id="s3">0</b><span>Units wasted</span></div>
+<div class="stat"><b id="s4">0</b><span>Lost sales</span></div>
+</div>
+<div class="card" id="detail"></div>
+<div class="card"><h2>Smart alerts</h2><div id="alerts"></div></div>
+<p class="note">Illustrative data based on the ShelfSense concept (50 biscuits, 30 oil, 20 milk, 40 snacks). Links to the SwiftBasket plan: stock-outs 7.5% → ~4% and lower wastage through a proper inventory system.</p>
+</aside>
+</main>
+<div id="plans"><div class="box">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">ShelfSense subscription plans</h2><button id="pclose">Close</button></div>
+<div class="pl">
+<div class="card"><span class="note">Starter</span><b>Free</b>Basic inventory tracking. Record products and monitor available stock.</div>
+<div class="card"><span class="note">Growth</span><b>₹199/month</b>For growing shops. Stock alerts, expiry notifications and sales tracking.</div>
+<div class="card"><span class="note">Professional</span><b>₹399/month</b>AI-based demand forecasting, smart restocking suggestions and advanced analytics.</div>
+<div class="card"><span class="note">Business Plus</span><b>₹699/month</b>Multiple outlets. Multi-user access, outlet management and advanced reporting.</div>
+</div>
+<p class="note">This prototype demonstrates the Growth and Professional features: stock tracking, expiry alerts, demand forecasting and reorder suggestions.</p>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+let P,mult=1,view="cat",sel=null,day=1,waste=0,lost=0;
+function init(){P=[
+{id:"bis",name:"Biscuits",u:"packets",col:0xe9a23b,cap:150,daily:10,life:120,b:[{q:50,d:120}]},
+{id:"oil",name:"Cooking oil",u:"bottles",col:0xd8c53a,cap:120,daily:100/7,life:240,b:[{q:30,d:240}]},
+{id:"milk",name:"Milk",u:"packets",col:0x5aa9e6,cap:60,daily:8,life:5,b:[{q:8,d:2},{q:12,d:5}]},
+{id:"snk",name:"Snacks",u:"packets",col:0xd4584b,cap:100,daily:9,life:60,b:[{q:15,d:10},{q:25,d:60}]}];waste=lost=0;day=1}
+const stock=p=>p.b.reduce((a,b)=>a+b.q,0),dem=p=>p.daily*mult,cover=p=>stock(p)/dem(p);
+const status=p=>{const c=cover(p);return c<1.5?"red":c<3?"amb":"grn"};
+const reorder=p=>Math.max(0,Math.min(Math.round((dem(p)*5-stock(p))/5)*5,p.cap-stock(p)));
+function fifo(p,n){let t=0;p.b.sort((a,b)=>a.d-b.d);while(n>0&&p.b.length){const b=p.b[0],k=Math.min(b.q,n);b.q-=k;n-=k;t+=k;if(!b.q)p.b.shift()}return t}
+function receive(p,n){n=Math.min(n,p.cap-stock(p));if(n<=0)return;const b=p.b.find(x=>x.d==p.life);b?b.q+=n:p.b.push({q:n,d:p.life})}
+function nextDay(){P.forEach(p=>{const need=Math.round(dem(p)),s=fifo(p,need);lost+=need-s;p.b.forEach(b=>b.d--);p.b=p.b.filter(b=>{if(b.d<=0){waste+=b.q;return false}return true})});day++}
+function alerts(){const a=[];P.forEach(p=>{const c=cover(p);if(c<3)a.push({id:p.id,l:status(p),t:`${p.name} is running low: ${c.toFixed(1)} days of cover. Consider ordering ${reorder(p)} more ${p.u}.`});
+p.b.filter(b=>b.d<=10).forEach(b=>a.push({id:p.id,l:b.d<=3?"red":"amb",t:`${b.q} ${p.u} of ${p.name} will expire within ${b.d} day${b.d>1?"s":""}.`}))});
+const o={red:0,amb:1,grn:2};return a.sort((x,y)=>o[x.l]-o[y.l])}
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function ui(){const al=alerts();$("#s1").textContent=P.reduce((a,p)=>a+stock(p),0);$("#s2").textContent=al.length;$("#s3").textContent=waste;$("#s4").textContent=lost;
+$("#alerts").innerHTML=al.length?al.map(x=>`<div class="alert" data-id="${x.id}"><i class="${x.l}"></i><span>${x.t}</span></div>`).join(""):'<span class="note">All stock healthy.</span>';
+document.querySelectorAll(".alert").forEach(e=>e.onclick=()=>pick(e.dataset.id));
+const p=P.find(x=>x.id==sel),d=$("#detail");
+if(!p){d.innerHTML='<h2>Select a shelf</h2><p class="note">Click any shelf in the 3D store to see live stock, forecast and restocking advice. Day '+day+".</p>"}
+else{const r=reorder(p),c=cover(p);d.innerHTML=`<h2>${p.name} <span class="pill ${status(p)}">${status(p)=="grn"?"Healthy":status(p)=="amb"?"Low soon":"Critical"}</span></h2>
+<div class="row"><span>In stock</span><b>${stock(p)} ${p.u}</b></div>
+<div class="row"><span>Forecast demand</span><span>${dem(p).toFixed(1)} / day</span></div>
+<div class="row"><span>Days of cover</span><span>${c.toFixed(1)} days</span></div>
+<div class="row"><span>Batches (expiry)</span><span>${p.b.slice().sort((a,b)=>a.d-b.d).map(b=>b.q+" in "+b.d+"d").join(", ")||"empty"}</span></div>
+<div class="sug">${r>0?`Restock suggestion: order <b>${r} ${p.u}</b> to cover about 5 days of demand.`:"No reorder needed right now."}</div>
+<div class="btns"><button data-a="s1">Scan sale −1</button><button data-a="s5">Sell 5</button><button data-a="rc">Receive ${r||10}</button></div>`;
+d.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a=="s1")fifo(p,1);if(a=="s5")fifo(p,5);if(a=="rc")receive(p,r||10);ui();paint()})}
+}
+/* ---------- 3D ---------- */
+const st=$("#stage"),R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));st.appendChild(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(45,1,.1,100);
+S.add(new THREE.HemisphereLight(0xffffff,0x445066,.9));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(6,12,8);S.add(dl);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(9.5,64),new THREE.MeshLambertMaterial({color:0x3a4252}));floor.rotation.x=-Math.PI/2;S.add(floor);
+const rim=new THREE.Mesh(new THREE.RingGeometry(9.5,9.7,64),new THREE.MeshBasicMaterial({color:0x3fc4ae}));rim.rotation.x=-Math.PI/2;rim.position.y=.01;S.add(rim);
+const ctr=new THREE.Mesh(new THREE.BoxGeometry(2.2,1,1.1),new THREE.MeshLambertMaterial({color:0x6b7686}));ctr.position.y=.5;S.add(ctr);
+const scr=new THREE.Mesh(new THREE.BoxGeometry(.8,.5,.06),new THREE.MeshBasicMaterial({color:0x3fc4ae}));scr.position.set(0,1.3,0);scr.rotation.x=-.4;S.add(scr);
+const pm=new THREE.MeshLambertMaterial({color:0x8a93a3}),bg=new THREE.BoxGeometry(.4,.55,.4),shelves=[],pick3=[];
+const ring=new THREE.Mesh(new THREE.RingGeometry(2.7,2.95,48),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8}));ring.rotation.x=-Math.PI/2;ring.position.y=.03;ring.visible=false;S.add(ring);
+function mk(i){const g=new THREE.Group(),th=i*Math.PI/2+Math.PI/4,Rr=5.4;g.position.set(Math.sin(th)*Rr,0,Math.cos(th)*Rr);g.rotation.y=th+Math.PI;g.userData={i,th};
+const add=(geo,x,y,z)=>{const m=new THREE.Mesh(geo,pm);m.position.set(x,y,z);m.userData.i=i;g.add(m);pick3.push(m)};
+[-2.2,2.2].forEach(x=>{add(new THREE.BoxGeometry(.1,2.9,1.2),x,1.45,0)});
+[0,1,2].forEach(t=>add(new THREE.BoxGeometry(4.5,.08,1.2),0,.45+t*.9,0));add(new THREE.BoxGeometry(4.5,.08,1.2),0,3,0);
+const bx=[];for(let k=0;k<54;k++){const t=Math.floor(k/18),r=Math.floor((k%18)/9),c=k%9;
+const m=new THREE.Mesh(bg,new THREE.MeshLambertMaterial({color:0xffffff}));m.position.set(-1.84+c*.46,.45+t*.9+.04+.275,-.28+r*.45);m.userData.i=i;g.add(m);pick3.push(m);bx.push(m)}
+const cv=document.createElement("canvas");cv.width=300;cv.height=130;const tx=new THREE.CanvasTexture(cv),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:false}));sp.scale.set(3,1.3,1);sp.position.set(0,3.7,0);g.add(sp);
+S.add(g);return{g,bx,cv,tx}}
+function paint(){const col=new THREE.Color();P.forEach((p,i)=>{const s=shelves[i],n=Math.min(54,Math.ceil(stock(p)/(p.cap/54))),b=p.b.slice().sort((a,b)=>a.d-b.d),upb=p.cap/54;
+s.bx.forEach((m,k)=>{m.visible=k<n;if(k>=n)return;let u=k*upb,d=999,cum=0;for(const x of b){cum+=x.q;if(u<cum){d=x.d;break}}
+let c;if(view=="cat")c=p.col;else if(view=="health")c={red:0xe05545,amb:0xe0a43a,grn:0x3fb27a}[status(p)];else c=d<=3?0xe05545:d<=10?0xe0a43a:0x3fb27a;m.material.color.set(c)});
+const x=s.cv.getContext("2d");x.clearRect(0,0,300,130);x.fillStyle="#0c1016dd";x.beginPath();x.roundRect?x.roundRect(4,4,292,122,18):x.rect(4,4,292,122);x.fill();
+x.fillStyle={red:"#ef6a5b",amb:"#e0a43a",grn:"#4cc38a"}[status(p)];x.beginPath();x.arc(30,40,10,0,7);x.fill();
+x.fillStyle="#fff";x.font="bold 30px system-ui,sans-serif";x.fillText(p.name,50,50);x.font="26px system-ui,sans-serif";x.fillStyle="#c9ced6";x.fillText(stock(p)+" "+p.u,22,96);s.tx.needsUpdate=true});
+const L={cat:[],health:[["#3fb27a","Healthy"],["#e0a43a","Low soon"],["#e05545","Critical"]],exp:[["#3fb27a","Fresh"],["#e0a43a","≤10 days"],["#e05545","≤3 days"]]};
+$("#legend").innerHTML=view=="cat"?P.map(p=>`<span><i style="background:#${p.col.toString(16)}"></i>${p.name}</span>`).join(""):L[view].map(a=>`<span><i style="background:${a[0]}"></i>${a[1]}</span>`).join("")}
+/* orbit camera */
+let az=.6,el=.5,ds=15,gaz=az,gds=ds,auto=true,tgt=new THREE.Vector3(0,1.2,0);
+function cam(){C.position.set(tgt.x+ds*Math.sin(az)*Math.cos(el),tgt.y+ds*Math.sin(el),tgt.z+ds*Math.cos(az)*Math.cos(el));C.lookAt(tgt)}
+function pick(id){sel=id;const i=P.findIndex(p=>p.id==id),th=shelves[i].g.userData.th;gaz=th+Math.PI;ring.position.x=shelves[i].g.position.x;ring.position.z=shelves[i].g.position.z;ring.visible=true;auto=false;ui()}
+const cvs=R.domElement;let dn=null,mv=0;
+cvs.addEventListener("pointerdown",e=>{dn={x:e.clientX,y:e.clientY};mv=0;cvs.setPointerCapture(e.pointerId)});
+cvs.addEventListener("pointermove",e=>{if(!dn)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y;mv+=Math.abs(dx)+Math.abs(dy);if(mv>4){auto=false;az-=dx*.007;gaz=az;el=Math.max(.12,Math.min(1.35,el+dy*.005))}dn={x:e.clientX,y:e.clientY}});
+cvs.addEventListener("pointerup",e=>{if(mv<5){const r=cvs.getBoundingClientRect(),rc=new THREE.Raycaster();rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height)*2+1},C);const h=rc.intersectObjects(pick3.filter(m=>m.visible))[0];if(h)pick(P[h.object.userData.i].id)}dn=null});
+cvs.addEventListener("wheel",e=>{e.preventDefault();gds=Math.max(6,Math.min(24,gds+e.deltaY*.01));auto=false},{passive:false});
+$("#zi").onclick=()=>{gds=Math.max(6,gds-2)};$("#zo").onclick=()=>{gds=Math.min(24,gds+2)};
+function size(){const w=st.clientWidth,h=st.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
+new ResizeObserver(size).observe(st);
+function loop(){if(auto){az+=.0025;gaz=az}let d=gaz-az;d=Math.atan2(Math.sin(d),Math.cos(d));az+=d*.06;ds+=(gds-ds)*.08;cam();R.render(S,C);requestAnimationFrame(loop)}
+/* wiring */
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mult=+b.dataset.m;document.querySelectorAll("[data-m]").forEach(x=>x.classList.toggle("on",x==b));ui();paint()});
+document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll("[data-v]").forEach(x=>x.classList.toggle("on",x==b));paint()});
+$("#next").onclick=()=>{nextDay();ui();paint()};
+$("#reset").onclick=()=>{init();sel=null;ring.visible=false;ui();paint()};
+$("#plbtn").onclick=()=>$("#plans").classList.add("show");$("#pclose").onclick=()=>$("#plans").classList.remove("show");
+init();for(let i=0;i<4;i++)shelves.push(mk(i));size();ui();paint();loop();
+</script></body></html>
